@@ -15,8 +15,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import { z } from "zod";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z, toJSONSchema } from "zod";
 
 // Minimal tool registry for a single-tool server
 /**
@@ -152,7 +151,7 @@ export class IceCreamMcpServer {
           {
             name: this.tool.getName(),
             description: this.tool.getDescription(),
-            inputSchema: this.tool.getInputSchema(),
+            inputSchema: toJSONSchema(this.tool.getInputSchema()),
           },
         ],
       };
