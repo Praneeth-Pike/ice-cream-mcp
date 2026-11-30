@@ -40,7 +40,7 @@ class IceCreamToppingRecommenderTool {
    */
   getInputSchema() {
     return z.object({
-      flavour: z.enum(["vanilla", "strawberry", "chocolate"]).describe(
+      flavour: z.enum(["vanilla", "strawberry", "chocolate"]).optional().describe(
         "Choose a flavour: vanilla, strawberry, or chocolate."
       ),
     });
@@ -53,6 +53,14 @@ class IceCreamToppingRecommenderTool {
    */
   async execute(args: any, elicitInput?: (params: { message: string, requestedSchema: any }) => Promise<any>) {
     let { flavour } = args || {};
+    // If flavour is missing and the client can't elicit, ask in plain text
+    if (!flavour && !elicitInput) {
+      return {
+        content: [
+          { type: "text", text: "Which ice cream flavour do you want toppings for? Please call again with flavour set to vanilla, strawberry, or chocolate." }
+        ]
+      };
+    }
     // If flavour is missing, use elicitation
     if (!flavour && elicitInput) {
       // Use a direct, minimal JSON schema (pf-mcp style)
@@ -132,7 +140,6 @@ export class IceCreamMcpServer {
       {
         capabilities: {
           tools: {},
-          elicitation: {},
         },
       }
     );
@@ -162,10 +169,12 @@ export class IceCreamMcpServer {
         if (name !== this.tool.getName()) {
           throw new Error(`Unknown tool: ${name}`);
         }
-        // Provide an elicitation function to the tool
-        const elicitInput = async (params: { message: string, requestedSchema: any }) => {
-          return await (this.server as any).elicitInput(params);
-        };
+        // Provide an elicitation function only if the client supports elicitation
+        const elicitInput = this.server.getClientCapabilities()?.elicitation
+          ? async (params: { message: string, requestedSchema: any }) => {
+              return await (this.server as any).elicitInput(params);
+            }
+          : undefined;
         return await this.tool.execute(args, elicitInput);
       } catch (error) {
         return this.handleToolError(error, request.params.name);
